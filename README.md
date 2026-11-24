@@ -1,1 +1,1 @@
-# mini-dino-pytorch
+# Mini DINO in PyTorch
