@@ -1,10 +1,14 @@
+import math
+
 from torch import Tensor, nn
 
+from mini_dino.models.heads.base import BaseHead
 
-class SimpleLinearHead(nn.Module):
-    def __init__(self, input_dim: int, num_classes: int):
-        super().__init__()
-        self.fc1 = nn.Linear(input_dim, num_classes, bias=True)
+
+class SimpleLinearHead(BaseHead):
+    def __init__(self, input_dim: int, num_classes: int) -> None:
+        super().__init__(num_classes)
+        self.fc1 = nn.Linear(input_dim, self.num_classes, bias=True)
         self._init_weights()
 
     def _init_weights(self) -> None:
@@ -13,4 +17,45 @@ class SimpleLinearHead(nn.Module):
 
     def forward(self, x: Tensor) -> Tensor:
         x = self.fc1(x)  # (B, input_dim) -> (B, num_classes)
+        return x
+
+
+class SimpleLinearHeadTorchvision(BaseHead):
+    """Apply the zero-initialized linear classifier used by torchvision ViT."""
+
+    def __init__(self, input_dim: int, num_classes: int) -> None:
+        super().__init__(num_classes)
+        self.head = nn.Linear(input_dim, self.num_classes)
+        self._init_weights()
+
+    def _init_weights(self) -> None:
+        nn.init.zeros_(self.head.weight)
+        nn.init.zeros_(self.head.bias)
+
+    def forward(self, x: Tensor) -> Tensor:
+        x = self.head(x)  # (B, input_dim) -> (B, num_classes)
+        return x
+
+
+class MLPHeadTorchvision(BaseHead):
+    """Apply the torchvision ViT classifier with a tanh-activated representation layer."""
+
+    def __init__(self, input_dim: int, hidden_dim: int, num_classes: int) -> None:
+        super().__init__(num_classes)
+        self.pre_logits = nn.Linear(input_dim, hidden_dim)
+        self.act = nn.Tanh()
+        self.head = nn.Linear(hidden_dim, self.num_classes)
+        self._init_weights()
+
+    def _init_weights(self) -> None:
+        fan_in = self.pre_logits.in_features
+        nn.init.trunc_normal_(self.pre_logits.weight, std=math.sqrt(1 / fan_in))
+        nn.init.zeros_(self.pre_logits.bias)
+        nn.init.zeros_(self.head.weight)
+        nn.init.zeros_(self.head.bias)
+
+    def forward(self, x: Tensor) -> Tensor:
+        x = self.pre_logits(x)  # (B, input_dim) -> (B, hidden_dim)
+        x = self.act(x)  # (B, hidden_dim)
+        x = self.head(x)  # (B, hidden_dim) -> (B, num_classes)
         return x

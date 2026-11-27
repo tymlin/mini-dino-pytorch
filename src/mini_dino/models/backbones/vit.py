@@ -11,9 +11,10 @@
 
 import torch
 from torch import Tensor, nn
+from torchvision.models.vision_transformer import VisionTransformer
 
 from mini_dino.loggers import logger
-from mini_dino.models.base import BaseModel
+from mini_dino.models.backbones.base import BaseBackbone
 
 
 class PatchEmbedding(nn.Module):
@@ -92,7 +93,7 @@ class EncoderBlock(nn.Module):
         return tokens
 
 
-class ViTBackbone(BaseModel):
+class ViTBackbone(BaseBackbone):
     """Encode images as feature vectors using the final CLS token.
 
     :param embed_dim: Width of the token embeddings and output feature vectors.
@@ -166,3 +167,25 @@ class ViT0_8MBackbone(ViTBackbone):
             num_patches=64,
             dropout=0.1,
         )
+
+
+class ViT0_8MBackboneTorchvision(VisionTransformer, BaseBackbone):
+    """Torchvision ViT-0.8M backbone for 32×32 RGB images with 4×4 patches."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            image_size=32,
+            patch_size=4,
+            num_layers=6,
+            num_heads=4,
+            hidden_dim=128,
+            mlp_dim=256,
+            dropout=0.1,
+            norm_layer=nn.LayerNorm,
+        )
+        self.heads = nn.Identity()
+        self.out_features = self.hidden_dim
+
+    def forward(self, images: Tensor) -> Tensor:
+        features = super().forward(images)  # (B, C, H, W) -> (B, E) CLS
+        return features

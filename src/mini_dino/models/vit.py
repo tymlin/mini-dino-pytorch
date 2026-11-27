@@ -2,9 +2,9 @@ from abc import abstractmethod
 
 from torch import Tensor
 
-from mini_dino.models.backbones import ViT0_8MBackbone, ViTBackbone
+from mini_dino.models.backbones import BaseBackbone, ViT0_8MBackbone, ViT0_8MBackboneTorchvision
 from mini_dino.models.base import BaseModel
-from mini_dino.models.heads import SimpleLinearHead
+from mini_dino.models.heads import BaseHead, MLPHeadTorchvision, SimpleLinearHead, SimpleLinearHeadTorchvision
 
 
 class ViTCIFAR(BaseModel):
@@ -13,8 +13,8 @@ class ViTCIFAR(BaseModel):
     :param num_classes: Number of output classes.
     """
 
-    backbone: ViTBackbone
-    head: SimpleLinearHead
+    backbone: BaseBackbone
+    head: BaseHead
 
     @abstractmethod
     def __init__(self, num_classes: int) -> None:
@@ -34,3 +34,19 @@ class ViT0_8MCIFAR(ViTCIFAR):
         super().__init__(num_classes)
         self.backbone = ViT0_8MBackbone()
         self.head = SimpleLinearHead(self.backbone.out_features, self.num_classes)
+
+
+class ViT0_8MCIFARTorchvision(ViTCIFAR):
+    """Torchvision ViT-0.8M classifier for CIFAR images.
+
+    :param num_classes: Number of output classes.
+    :param hidden_dim: Width of the MLP head's hidden layer. None selects the linear head.
+    """
+
+    def __init__(self, num_classes: int, hidden_dim: int | None = None) -> None:
+        super().__init__(num_classes)
+        self.backbone = ViT0_8MBackboneTorchvision()
+        if hidden_dim is None:
+            self.head = SimpleLinearHeadTorchvision(self.backbone.out_features, self.num_classes)
+        else:
+            self.head = MLPHeadTorchvision(self.backbone.out_features, hidden_dim, self.num_classes)
