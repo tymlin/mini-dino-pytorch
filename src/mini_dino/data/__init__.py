@@ -6,7 +6,9 @@ from mini_dino.data.datasets import (
 from mini_dino.data.transforms import (
     CIFAR10_MEAN,
     CIFAR10_STD,
+    AugMixTransform,
     BasicTransform,
+    CutMixMixUpTransform,
     EvalTransform,
     StandardTransform,
 )
@@ -17,7 +19,9 @@ __all__ = [
     "ImageDataset",
     "CIFAR10Dataset",
     "DatasetSplit",
+    "AugMixTransform",
     "BasicTransform",
+    "CutMixMixUpTransform",
     "StandardTransform",
     "EvalTransform",
     "CIFAR10_MEAN",

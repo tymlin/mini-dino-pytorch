@@ -1,0 +1,1 @@
+from mini_dino.modules.supervised_classifier import SupervisedClassifierLightningModule
