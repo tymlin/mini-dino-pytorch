@@ -9,7 +9,10 @@ from mini_dino.data.transforms import (
     AugMixTransform,
     BasicTransform,
     CutMixMixUpTransform,
+    DINOTransform,
+    DINOViewTransform,
     EvalTransform,
+    MultiViewTransform,
     StandardTransform,
 )
 from mini_dino.data.types import DatasetSplit
@@ -22,6 +25,9 @@ __all__ = [
     "AugMixTransform",
     "BasicTransform",
     "CutMixMixUpTransform",
+    "DINOTransform",
+    "DINOViewTransform",
+    "MultiViewTransform",
     "StandardTransform",
     "EvalTransform",
     "CIFAR10_MEAN",
