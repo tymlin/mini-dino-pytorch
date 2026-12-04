@@ -9,7 +9,10 @@
 # L = N + 1 tokens including CLS
 # E = embedding dimension
 
+import math
+
 import torch
+import torch.nn.functional as F
 from torch import Tensor, nn
 from torchvision.models.vision_transformer import VisionTransformer
 
@@ -33,6 +36,30 @@ class PatchEmbedding(nn.Module):
         nn.init.trunc_normal_(self.cls_token, std=0.02)
         nn.init.trunc_normal_(self.pos_embedding, std=0.02)
 
+    @staticmethod
+    def _interpolate_pos_encoding(pos_embedding: Tensor, H_p: int, W_p: int) -> Tensor:
+        """Resize the learned patch positions to the current grid and preserve the CLS position."""
+        base_size = math.isqrt(pos_embedding.shape[1] - 1)
+        if (H_p, W_p) == (base_size, base_size):
+            return pos_embedding
+
+        cls_pos = pos_embedding[:, :1]  # (1, 1, E)
+        patch_pos = pos_embedding[:, 1:]  # (1, base_size ** 2, E)
+        _, _, E = patch_pos.shape
+
+        patch_pos = patch_pos.reshape(1, base_size, base_size, E)
+        patch_pos = patch_pos.permute(0, 3, 1, 2)  # (1, E, base_size, base_size)
+        # DINO adds 0.1 to avoid rounding down the target grid size
+        patch_pos = F.interpolate(
+            patch_pos,
+            scale_factor=((H_p + 0.1) / base_size, (W_p + 0.1) / base_size),
+            mode="bicubic",
+        )  # (1, E, H_p, W_p)
+        patch_pos = patch_pos.flatten(2).transpose(1, 2)  # (1, E, H_p, W_p) -> (1, N, E)
+
+        pos_embedding = torch.cat((cls_pos, patch_pos), dim=1)  # (1, L, E)
+        return pos_embedding
+
     def forward(self, images: Tensor) -> Tensor:
         B, _, H, W = images.shape
         if H % self.patch_size != 0 or W % self.patch_size != 0:
@@ -41,11 +68,14 @@ class PatchEmbedding(nn.Module):
             raise ValueError(msg)
 
         patches = self.projection(images)  # (B, C, H, W) -> (B, E, H_p, W_p)
-        patches = patches.flatten(2).transpose(1, 2)  # (B, E, H_p, W_p) -> (B, E, N) -> (B, N, E)
+        patch_tokens = patches.flatten(2).transpose(1, 2)  # (B, E, H_p, W_p) -> (B, E, N) -> (B, N, E)
         cls = self.cls_token.expand(B, -1, -1)  # (1, 1, E) -> (B, 1, E)
-        tokens = torch.cat((cls, patches), dim=1)  # (B, L, E)
-        _, L, _ = tokens.shape
-        tokens = tokens + self.pos_embedding[:, :L]  # (B, L, E) + (1, L, E) -> (B, L, E)
+        tokens = torch.cat((cls, patch_tokens), dim=1)  # (B, L, E)
+        # _, L, _ = tokens.shape
+        # tokens = tokens + self.pos_embedding[:, :L]  # (B, L, E) + (1, L, E) -> (B, L, E)
+        _, _, H_p, W_p = patches.shape
+        view_pos_embedding = self._interpolate_pos_encoding(self.pos_embedding, H_p, W_p)  # (1, L, E)
+        tokens = tokens + view_pos_embedding  # (B, L, E) + (1, L, E) -> (B, L, E)
         tokens = self.dropout(tokens)  # (B, L, E)
         return tokens
 
@@ -102,7 +132,7 @@ class ViTBackbone(BaseBackbone):
     :param num_heads: Number of attention heads in each block.
     :param num_layers: Number of transformer blocks.
     :param patch_size: Height and width of each non-overlapping patch in pixels.
-    :param num_patches: Maximum number of image patches in the learned positional embedding.
+    :param num_patches: Number of patches in the square base grid of the learned positional embedding.
     :param dropout: Dropout probability for the embeddings, attention output and feed-forward layers.
     """
 
