@@ -25,7 +25,6 @@ if __name__ == "__main__":
         warmup_teacher_temp=0.04,
         teacher_temp=0.07,
         warmup_teacher_temp_epochs=10,
-        num_epochs=200,
     )
     loss = loss_fn(student_views=student_views, teacher_views=teacher_views, epoch=0)
 

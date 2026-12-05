@@ -54,6 +54,6 @@ class DINOViT0_8M(DINO):
     def __init__(self) -> None:
         super().__init__()
         self.student_encoder = ViT0_8MBackbone()
-        self.student_head = DINOProjectionHead(in_features=self.student_encoder.out_features)
+        self.student_head = DINOProjectionHead(input_dim=self.student_encoder.out_features)
         self._initialize_teacher_networks()
         self.student_head.freeze_last_layer = 1  # change the parameter after copying heads parameters

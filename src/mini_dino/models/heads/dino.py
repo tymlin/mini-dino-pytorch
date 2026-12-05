@@ -2,11 +2,13 @@ import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.nn.utils.parametrizations import weight_norm
 
+from mini_dino.models.heads.base import BaseHead
 
-class DINOProjectionHead(nn.Module):
+
+class DINOProjectionHead(BaseHead):
     """Project backbone features to DINO logits for CIFAR-10.
 
-    :param in_features: Number of features returned by the backbone.
+    :param input_dim: Number of features returned by the backbone.
     :param hidden_dim: Width of the two hidden layers.
     :param bottleneck_dim: Number of features normalized to unit length before the output layer.
     :param output_dim: Number of output logits per view.
@@ -15,20 +17,23 @@ class DINOProjectionHead(nn.Module):
 
     def __init__(
         self,
-        in_features: int,
+        input_dim: int,
         hidden_dim: int = 512,
         bottleneck_dim: int = 256,
         output_dim: int = 1024,
         freeze_last_layer: int = -1,
     ) -> None:
-        super().__init__()
-        self.fc1 = nn.Linear(in_features, hidden_dim, bias=True)
+        super().__init__(input_dim, output_dim)
+        self.hidden_dim = hidden_dim
+        self.bottleneck_dim = bottleneck_dim
+        self.freeze_last_layer = freeze_last_layer
+
+        self.fc1 = nn.Linear(input_dim, hidden_dim, bias=True)
         self.gelu = nn.GELU()
         self.fc2 = nn.Linear(hidden_dim, hidden_dim, bias=True)
         self.fc3 = nn.Linear(hidden_dim, bottleneck_dim, bias=True)
         self._init_mlp_weights()
 
-        self.freeze_last_layer = freeze_last_layer
         self.last_layer = nn.Linear(bottleneck_dim, output_dim, bias=False)
         weight_norm(self.last_layer)
         self._init_last_layer_scale()

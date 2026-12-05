@@ -28,7 +28,6 @@ if __name__ == "__main__":
         warmup_teacher_temp=WARMUP_TEACHER_TEMP,
         teacher_temp=TEACHER_TEMP,
         warmup_teacher_temp_epochs=WARMUP_TEACHER_TEMP_EPOCHS,
-        num_epochs=200,
     )
     reference_loss_fn = LightlyDINOLoss(
         output_dim=OUTPUT_DIM,

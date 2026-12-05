@@ -19,7 +19,6 @@ class DINOLoss(nn.Module):
     :param warmup_teacher_temp: Initial teacher temperature during warmup.
     :param teacher_temp: Teacher temperature after warmup.
     :param warmup_teacher_temp_epochs: Number of epochs in the linear teacher temperature warmup.
-    :param num_epochs: Total number of training epochs.
     :param student_temp: Student temperature.
     :param center_momentum: Moving average coefficient for the teacher logit center.
     :param reduction: Reduction over images after averaging the loss for each image over view pairs.
@@ -28,11 +27,10 @@ class DINOLoss(nn.Module):
     def __init__(
         self,
         output_dim: int,
-        num_crops: int,
-        warmup_teacher_temp: float,
-        teacher_temp: float,
-        warmup_teacher_temp_epochs: int,
-        num_epochs: int,
+        num_crops: int = 10,
+        warmup_teacher_temp: float = 0.04,
+        teacher_temp: float = 0.07,
+        warmup_teacher_temp_epochs: int = 10,
         student_temp: float = 0.1,
         center_momentum: float = 0.9,
         reduction: Literal["mean", "sum", "none"] = "mean",
@@ -43,7 +41,6 @@ class DINOLoss(nn.Module):
         self.warmup_teacher_temp = warmup_teacher_temp
         self.teacher_temp = teacher_temp
         self.warmup_teacher_temp_epochs = warmup_teacher_temp_epochs
-        self.num_epochs = num_epochs
         self.student_temp = student_temp
         self.center_momentum = center_momentum
         self.reduction = reduction
@@ -55,20 +52,25 @@ class DINOLoss(nn.Module):
 
         self.register_buffer("center", torch.zeros(1, self.output_dim))
 
-        warmup = np.linspace(
+        self.teacher_temp_schedule = np.linspace(
             start=self.warmup_teacher_temp,
             stop=self.teacher_temp,
             num=self.warmup_teacher_temp_epochs,
         )
-        remaining = np.full(self.num_epochs - self.warmup_teacher_temp_epochs, self.teacher_temp)
-        self.teacher_temp_schedule = np.concatenate((warmup, remaining))
 
-    def forward(self, student_views: list[Tensor], teacher_views: list[Tensor], epoch: int) -> Tensor:
+    def forward(
+        self,
+        student_views: list[Tensor],
+        teacher_views: list[Tensor],
+        epoch: int | None = None,
+        update_center: bool = True,
+    ) -> Tensor:
         """Average cross-entropy over different view pairs for each image, then apply the batch reduction.
 
         :param student_views: One tensor of logits (B, output_dim) per view, with global views first.
         :param teacher_views: One tensor of logits (B, output_dim) per global view, in the same view and image order.
-        :param epoch: Zero-based training epoch.
+        :param epoch: Zero-based training epoch for the warmup schedule. If omitted, use the configured teacher_temp.
+        :param update_center: Whether to update the center with this batch after computing the loss.
         :return: A tensor of shape (B,) for 'none', or a scalar for 'mean' and 'sum'.
         """
         if len(student_views) != self.num_crops or self.num_crops < 2 or not 1 <= len(teacher_views) <= self.num_crops:
@@ -94,7 +96,11 @@ class DINOLoss(nn.Module):
         student_log_probs = F.log_softmax(student_logits, dim=-1)
 
         # teacher centering and sharpening
-        teacher_temp = float(self.teacher_temp_schedule[epoch])
+        if epoch is not None and epoch < self.warmup_teacher_temp_epochs:
+            teacher_temp = float(self.teacher_temp_schedule[epoch])
+        else:
+            # validation and test omit the epoch to use the final temperature even during warmup
+            teacher_temp = self.teacher_temp
         teacher_logits = (teacher_output.detach() - self.center) / teacher_temp
         teacher_probs = F.softmax(teacher_logits, dim=-1)
 
@@ -117,7 +123,8 @@ class DINOLoss(nn.Module):
         elif self.reduction == "sum":
             loss = loss.sum()
 
-        self.update_center(teacher_output)
+        if update_center:
+            self.update_center(teacher_output)
         return loss
 
     @torch.no_grad()
