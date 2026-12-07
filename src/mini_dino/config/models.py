@@ -7,6 +7,7 @@ from mini_dino.config.types import Accelerator, DeviceSelection, Precision
 from mini_dino.consts import RUNS_DIRPATH
 from mini_dino.data.types import DatasetSplit
 from mini_dino.loggers import logger
+from mini_dino.visualization.types import ProjectionMethod
 
 
 class BaseConfig(BaseModel):
@@ -170,6 +171,42 @@ class LoggingConfig(BaseConfig):
     )
 
 
+class KNNConfig(BaseConfig):
+    k: int = Field(
+        default=200,
+        ge=1,
+        description="Number of nearest neighbors used for weighted kNN evaluation.",
+    )
+    temperature: float = Field(
+        default=0.1,
+        gt=0,
+        description="Temperature for kNN voting weights, independent of the SSL loss temperature.",
+    )
+
+
+class RepresentationPlotConfig(BaseConfig):
+    projection_method: ProjectionMethod = Field(
+        default=ProjectionMethod.UMAP,
+        description="Algorithm used to project encoder representations to two dimensions.",
+    )
+    every_n_epochs: int = Field(
+        default=1,
+        ge=1,
+        description="Number of completed epochs between representation plots.",
+    )
+    num_samples: Annotated[int, Field(ge=4)] | None = Field(
+        default=None,
+        description="Maximum number of fixed samples selected using the run seed. None uses the entire dataset.",
+    )
+
+
+class OnlineEvaluatorConfig(BaseConfig):
+    optimizer: OptimizerConfig = Field(
+        default_factory=lambda: OptimizerConfig(lr=1e-4, weight_decay=0.0),
+        description="Optimizer hyperparameters for the online linear head.",
+    )
+
+
 class TrainingConfig(BaseConfig):
     run_dirpath: Path = Field(
         default=RUNS_DIRPATH,
@@ -208,3 +245,26 @@ class TrainingConfig(BaseConfig):
         default_factory=LoggingConfig,
         description="Enable or disable CSV and TensorBoard metric logging.",
     )
+
+
+class SSLTrainingConfig(TrainingConfig):
+    knn: KNNConfig | None = Field(
+        default_factory=KNNConfig,
+        description="Online kNN evaluation settings. None disables kNN evaluation.",
+    )
+    online_evaluator: OnlineEvaluatorConfig | None = Field(
+        default_factory=OnlineEvaluatorConfig,
+        description="Online linear evaluation settings. None disables online linear evaluation.",
+    )
+    representation_plot: RepresentationPlotConfig | None = Field(
+        default_factory=RepresentationPlotConfig,
+        description="Encoder representation visualization settings. None disables the plotting callback.",
+    )
+
+    @model_validator(mode="after")
+    def validate_image_size(self) -> Self:
+        if self.data.image_size is None:
+            msg = "SSL training requires an explicit image_size for the random resized crop."
+            logger.error(msg)
+            raise ValueError(msg)
+        return self

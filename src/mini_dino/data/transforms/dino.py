@@ -56,26 +56,30 @@ class DINOViewTransform:
 class DINOTransform(MultiViewTransform):
     """Create two global views followed by eight independent local views for DINO on CIFAR-10.
 
+    :param image_size: Output height and width of each global view. Local views use half of each dimension.
     :param normalize: Apply CIFAR-10 normalization to every view. Disable for visualization.
     """
 
-    def __init__(self, normalize: bool = True) -> None:
+    def __init__(self, image_size: tuple[int, int] = (32, 32), normalize: bool = True) -> None:
+        height, width = image_size
+        local_image_size = (height // 2, width // 2)
+
         global_1 = DINOViewTransform(
-            image_size=(32, 32),
+            image_size=image_size,
             crop_scale=(0.7, 1.0),
             gaussian_blur_prob=1.0,
             solarization_prob=0.0,
             normalize=normalize,
         )
         global_2 = DINOViewTransform(
-            image_size=(32, 32),
+            image_size=image_size,
             crop_scale=(0.7, 1.0),
             gaussian_blur_prob=0.1,
             solarization_prob=0.2,
             normalize=normalize,
         )
         local = DINOViewTransform(
-            image_size=(16, 16),
+            image_size=local_image_size,
             crop_scale=(0.2, 0.5),
             gaussian_blur_prob=0.5,
             solarization_prob=0.0,
