@@ -2,7 +2,7 @@ from abc import abstractmethod
 
 from torch import Tensor
 
-from mini_dino.models.backbones import BaseBackbone, ViT0_8MBackbone, ViT0_8MBackboneTorchvision
+from mini_dino.models.backbones import BaseBackbone, ViT0_8MBackbone, ViT0_8MBackboneTorchvision, ViT2_8MBackbone
 from mini_dino.models.base import BaseModel
 from mini_dino.models.heads import BaseHead, MLPHeadTorchvision, SimpleLinearHead, SimpleLinearHeadTorchvision
 
@@ -33,6 +33,15 @@ class ViT0_8MCIFAR(ViTCIFAR):
     def __init__(self, num_classes: int) -> None:
         super().__init__(num_classes)
         self.backbone = ViT0_8MBackbone()
+        self.head = SimpleLinearHead(self.backbone.out_features, self.num_classes)
+
+
+class ViT2_8MCIFAR(ViTCIFAR):
+    """ViT-2.8M classifier for CIFAR images."""
+
+    def __init__(self, num_classes: int) -> None:
+        super().__init__(num_classes)
+        self.backbone = ViT2_8MBackbone()
         self.head = SimpleLinearHead(self.backbone.out_features, self.num_classes)
 
 

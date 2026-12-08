@@ -15,6 +15,7 @@ import torch
 import torch.nn.functional as F
 from torch import Tensor, nn
 from torchvision.models.vision_transformer import VisionTransformer
+from torchvision.ops import StochasticDepth
 
 from mini_dino.loggers import logger
 from mini_dino.models.backbones.base import BaseBackbone
@@ -81,15 +82,15 @@ class PatchEmbedding(nn.Module):
 
 
 class MLPBlock(nn.Module):
-    """Apply two feed-forward layers to each token, each followed by GELU and dropout."""
+    """Apply a two-layer MLP to each token, with optional GELU after the output projection."""
 
-    def __init__(self, input_dim: int, hidden_dim: int, dropout: float) -> None:
+    def __init__(self, input_dim: int, hidden_dim: int, dropout: float, *, gelu_after_fc2: bool = False) -> None:
         super().__init__()
         self.fc1 = nn.Linear(input_dim, hidden_dim)
         self.gelu1 = nn.GELU()
         self.dropout1 = nn.Dropout(dropout)
         self.fc2 = nn.Linear(hidden_dim, input_dim)
-        self.gelu2 = nn.GELU()
+        self.gelu2 = nn.GELU() if gelu_after_fc2 else nn.Identity()
         self.dropout2 = nn.Dropout(dropout)
 
     def forward(self, tokens: Tensor) -> Tensor:
@@ -105,20 +106,34 @@ class MLPBlock(nn.Module):
 class EncoderBlock(nn.Module):
     """Apply pre-norm self-attention and a feed-forward network to a batch of token sequences."""
 
-    def __init__(self, embed_dim: int, hidden_dim: int, num_heads: int, dropout: float) -> None:
+    def __init__(
+        self,
+        embed_dim: int,
+        hidden_dim: int,
+        num_heads: int,
+        dropout: float,
+        *,
+        norm_eps: float = 1e-5,
+        gelu_after_fc2: bool = False,
+        drop_path: float = 0.0,
+    ) -> None:
         super().__init__()
-        self.norm1 = nn.LayerNorm(embed_dim)
+        self.norm1 = nn.LayerNorm(embed_dim, eps=norm_eps)
         self.mha = nn.MultiheadAttention(embed_dim, num_heads, batch_first=True)
         self.dropout1 = nn.Dropout(dropout)
-        self.norm2 = nn.LayerNorm(embed_dim)
-        self.mlp = MLPBlock(input_dim=embed_dim, hidden_dim=hidden_dim, dropout=dropout)
+        self.norm2 = nn.LayerNorm(embed_dim, eps=norm_eps)
+        self.mlp = MLPBlock(input_dim=embed_dim, hidden_dim=hidden_dim, dropout=dropout, gelu_after_fc2=gelu_after_fc2)
+        self.drop_path = StochasticDepth(p=drop_path, mode="row") if drop_path > 0 else nn.Identity()
 
     def forward(self, tokens: Tensor) -> Tensor:
         normalized = self.norm1(tokens)  # (B, L, E)
         attended, _ = self.mha(normalized, normalized, normalized)  # attended (B, L, E), attention weights (B, L, L)
-        tokens = tokens + self.dropout1(attended)  # (B, L, E)
+        attended = self.dropout1(attended)  # (B, L, E)
+        attended = self.drop_path(attended)  # (B, L, E)
+        tokens = tokens + attended  # (B, L, E)
         normalized = self.norm2(tokens)  # (B, L, E)
         mlp_output = self.mlp(normalized)  # (B, L, E)
+        mlp_output = self.drop_path(mlp_output)  # (B, L, E)
         tokens = tokens + mlp_output  # (B, L, E)
         return tokens
 
@@ -134,6 +149,11 @@ class ViTBackbone(BaseBackbone):
     :param patch_size: Height and width of each non-overlapping patch in pixels.
     :param num_patches: Number of patches in the square base grid of the learned positional embedding.
     :param dropout: Dropout probability for the embeddings, attention output and feed-forward layers.
+    :param norm_eps: Epsilon for the encoder and final layer normalization.
+    :param gelu_after_fc2: Apply a second GELU after the MLP output projection.
+    :param drop_path_rate: Final block's stochastic depth probability, increasing linearly from zero.
+    :param trunc_normal_patch_projection: Initialize patch projection weights with a truncated normal distribution.
+        When false, keep the default Conv2d initialization.
     """
 
     def __init__(
@@ -146,24 +166,33 @@ class ViTBackbone(BaseBackbone):
         patch_size: int,
         num_patches: int,
         dropout: float = 0.0,
+        *,
+        norm_eps: float = 1e-5,
+        gelu_after_fc2: bool = False,
+        drop_path_rate: float = 0.0,
+        trunc_normal_patch_projection: bool = True,
     ) -> None:
         super().__init__()
         self.out_features = embed_dim
         self.embedding = PatchEmbedding(num_channels, embed_dim, patch_size, num_patches, dropout)
         self.encoder = nn.ModuleDict()
-        for i in range(num_layers):
+        drop_path_rates = torch.linspace(0, drop_path_rate, steps=num_layers, device="cpu").tolist()
+        for i, drop_path in enumerate(drop_path_rates):
             self.encoder[f"block_{i}"] = EncoderBlock(
                 embed_dim=embed_dim,
                 hidden_dim=hidden_dim,
                 num_heads=num_heads,
                 dropout=dropout,
+                norm_eps=norm_eps,
+                gelu_after_fc2=gelu_after_fc2,
+                drop_path=drop_path,
             )
-        self.norm = nn.LayerNorm(embed_dim)
-        self._init_weights()
+        self.norm = nn.LayerNorm(embed_dim, eps=norm_eps)
+        self._init_weights(trunc_normal_patch_projection=trunc_normal_patch_projection)
 
-    def _init_weights(self) -> None:
+    def _init_weights(self, *, trunc_normal_patch_projection: bool) -> None:
         for module in self.modules():
-            if isinstance(module, nn.Conv2d | nn.Linear):
+            if isinstance(module, nn.Linear) or (trunc_normal_patch_projection and isinstance(module, nn.Conv2d)):
                 nn.init.trunc_normal_(module.weight, std=0.02)
                 if module.bias is not None:
                     nn.init.zeros_(module.bias)
@@ -196,6 +225,25 @@ class ViT0_8MBackbone(ViTBackbone):
             patch_size=4,
             num_patches=64,
             dropout=0.1,
+            gelu_after_fc2=True,
+        )
+
+
+class ViT2_8MBackbone(ViTBackbone):
+    """Gani et al.'s ViT backbone for 32×32 CIFAR images with 4×4 patches."""
+
+    def __init__(self) -> None:
+        super().__init__(
+            embed_dim=192,
+            hidden_dim=384,
+            num_channels=3,
+            num_heads=12,
+            num_layers=9,
+            patch_size=4,
+            num_patches=64,
+            norm_eps=1e-6,
+            drop_path_rate=0.1,
+            trunc_normal_patch_projection=False,
         )
 
 
