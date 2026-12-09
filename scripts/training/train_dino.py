@@ -16,7 +16,7 @@ from mini_dino.config import (
     SSLTrainingConfig,
     TrainerConfig,
 )
-from mini_dino.consts import NOW
+from mini_dino.consts import NOW, RUNS_DIRPATH
 from mini_dino.data import (
     CIFAR10Dataset,
     DataModule,
@@ -36,6 +36,7 @@ HOLDOUT_FRACTION = 0.1
 
 if __name__ == "__main__":
     config = SSLTrainingConfig(
+        run_dirpath=RUNS_DIRPATH / "ssl",
         run_name_suffix=f"dino_vit-0.8M_adamw_hfrac-{HOLDOUT_FRACTION}_e-{EPOCHS}",
         data=DataConfig(
             image_size=(32, 32),

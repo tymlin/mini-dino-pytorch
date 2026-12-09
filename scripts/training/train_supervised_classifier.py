@@ -10,7 +10,7 @@ from mini_dino.callbacks import (
     RichProgressBarCallback,
 )
 from mini_dino.config import DataConfig, TrainerConfig, TrainingConfig
-from mini_dino.consts import NOW
+from mini_dino.consts import NOW, RUNS_DIRPATH
 from mini_dino.data import (
     AugMixTransform,
     CIFAR10Dataset,
@@ -34,6 +34,7 @@ USE_CUTMIX_MIXUP = False
 
 if __name__ == "__main__":
     config = TrainingConfig(
+        run_dirpath=RUNS_DIRPATH / "supervised",
         run_name_suffix=f"vit-0.8M_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}_hfra-{HOLDOUT_FRACTION}_e-{EPOCHS}",
         data=DataConfig(
             batch_size=BATCH_SIZE,
@@ -52,6 +53,7 @@ if __name__ == "__main__":
     config.run_dirpath = run_dirpath
     save_json(run_dirpath / "config.json", config.model_dump(mode="json"))
     logger.info(f"Training configuration:\n{config.model_dump_json(indent=4)}")
+
     seed_everything(config.seed)
 
     image_size = config.data.image_size

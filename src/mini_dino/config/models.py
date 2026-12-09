@@ -247,6 +247,20 @@ class TrainingConfig(BaseConfig):
     )
 
 
+class FineTuningConfig(TrainingConfig):
+    checkpoint_path: Path = Field(
+        description="DINO checkpoint from which to load the teacher encoder weights and buffers.",
+    )
+    freeze_backbone: bool = Field(
+        default=True,
+        description="Train only the linear head when True. False fine-tunes both the backbone and head.",
+    )
+    backbone_lr: Annotated[float, Field(gt=0)] | None = Field(
+        default=None,
+        description="Backbone learning rate. None uses optimizer.lr. Ignored when the backbone is frozen.",
+    )
+
+
 class SSLTrainingConfig(TrainingConfig):
     knn: KNNConfig | None = Field(
         default_factory=KNNConfig,

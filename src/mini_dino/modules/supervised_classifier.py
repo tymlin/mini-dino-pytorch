@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Self
 
 import lightning as L
 import torch
@@ -107,3 +107,97 @@ class SupervisedClassifierLightningModule(L.LightningModule):
     def test_step(self, batch, batch_idx) -> dict[str, Tensor]:
         output = self._common_step(batch, mode="test")
         return output
+
+
+class SupervisedClassifierFineTuningLightningModule(SupervisedClassifierLightningModule):
+    """Train a linear head on a frozen ViT backbone or fine-tune the entire classifier.
+
+    :param model: Classifier initialized with the pretrained DINO teacher encoder.
+    :param optimizer_config: Optimizer settings for the classifier.
+    :param scheduler_config: Scheduler settings for the classifier.
+    :param freeze_backbone: Whether to keep the backbone frozen and in evaluation mode.
+    :param backbone_lr: Optional backbone learning rate for full fine-tuning.
+    """
+
+    def __init__(
+        self,
+        model: ViTCIFAR,
+        optimizer_config: OptimizerConfig | dict[str, Any],
+        scheduler_config: SchedulerConfig | dict[str, Any],
+        freeze_backbone: bool = True,
+        backbone_lr: float | None = None,
+    ) -> None:
+        super().__init__(model, optimizer_config, scheduler_config)
+
+        self.freeze_backbone = freeze_backbone
+        self.backbone_lr = backbone_lr
+
+        # override the supervised loss to disable label smoothing for fine-tuning and linear probing
+        self.loss_fn = nn.CrossEntropyLoss()
+
+        self.model.backbone.requires_grad_(not self.freeze_backbone)
+        self.train(self.training)
+
+        self.save_hyperparameters({"freeze_backbone": self.freeze_backbone, "backbone_lr": self.backbone_lr})
+
+    def train(self, mode: bool = True) -> Self:
+        super().train(mode)
+        if self.freeze_backbone:
+            self.model.backbone.eval()
+        return self
+
+    def on_train_start(self) -> None:
+        # Restore the backbone mode after model summary callbacks
+        self.train()
+
+    def forward(self, x: Tensor) -> Tensor:
+        if self.freeze_backbone:
+            with torch.no_grad():
+                features = self.model.backbone(x)
+        else:
+            features = self.model.backbone(x)
+        output = self.model.head(features)
+        return output
+
+    def configure_optimizers(self):
+        if self.freeze_backbone or self.backbone_lr is None:
+            parameters = self.model.head.parameters() if self.freeze_backbone else self.model.parameters()
+            param_groups: list[dict[str, Any]] = [{"params": parameters}]
+        else:
+            param_groups = [
+                {"params": self.model.backbone.parameters(), "lr": self.backbone_lr, "name": "backbone"},
+                {"params": self.model.head.parameters(), "name": "head"},
+            ]
+        optimizer = torch.optim.AdamW(
+            param_groups,
+            lr=self.optimizer_config.lr,
+            weight_decay=self.optimizer_config.weight_decay,
+        )
+        config: dict[str, Any] = {"optimizer": optimizer}
+        if not self.scheduler_config.enabled:
+            return config
+
+        total_steps = self.trainer.estimated_stepping_batches
+        pct_start = 0.05
+        if pct_start * total_steps == 1:
+            pct_start = 2 / total_steps
+
+        lr_scheduler = torch.optim.lr_scheduler.OneCycleLR(
+            optimizer,
+            max_lr=[group["lr"] for group in optimizer.param_groups],
+            total_steps=total_steps,
+            pct_start=pct_start,
+            anneal_strategy="cos",
+            cycle_momentum=False,
+            final_div_factor=2,
+        )
+
+        config.update(
+            {
+                "lr_scheduler": {
+                    "scheduler": lr_scheduler,
+                    "interval": "step",
+                },
+            }
+        )
+        return config
