@@ -9,7 +9,7 @@ from mini_dino.callbacks import (
     RichModelSummaryCallback,
     RichProgressBarCallback,
 )
-from mini_dino.config import DataConfig, FineTuningConfig, TrainerConfig
+from mini_dino.config import DataConfig, FineTuningConfig, OptimizerConfig, TrainerConfig
 from mini_dino.consts import NOW, RUNS_DIRPATH
 from mini_dino.data import (
     AugMixTransform,
@@ -53,6 +53,7 @@ if __name__ == "__main__":
             val_split=DatasetSplit.TEST,
             holdout_fraction=HOLDOUT_FRACTION,
         ),
+        optimizer=OptimizerConfig(weight_decay=0.0),
         trainer=TrainerConfig(max_epochs=EPOCHS),
     )
 

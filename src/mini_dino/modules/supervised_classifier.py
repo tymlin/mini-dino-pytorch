@@ -9,6 +9,7 @@ from torchmetrics.functional.classification import multiclass_accuracy
 
 from mini_dino.config import OptimizerConfig, SchedulerConfig
 from mini_dino.models import ViTCIFAR
+from mini_dino.utils.torch_utils import get_cosine_value, get_optimizer_param_groups, set_weight_decay
 
 
 class SupervisedClassifierLightningModule(L.LightningModule):
@@ -41,8 +42,12 @@ class SupervisedClassifierLightningModule(L.LightningModule):
         return output
 
     def configure_optimizers(self):
+        param_groups = get_optimizer_param_groups(
+            self.model,
+            exclude_bias_and_norm_from_weight_decay=self.optimizer_config.exclude_bias_and_norm_from_weight_decay,
+        )
         optimizer = torch.optim.AdamW(
-            self.parameters(),
+            param_groups,
             lr=self.optimizer_config.lr,
             weight_decay=self.optimizer_config.weight_decay,
         )
@@ -74,6 +79,26 @@ class SupervisedClassifierLightningModule(L.LightningModule):
             }
         )
         return config
+
+    def get_weight_decay(self) -> float | None:
+        end_wd = self.optimizer_config.scheduled_weight_decay_end
+        if end_wd is None:
+            return None
+        start_wd = self.optimizer_config.weight_decay
+        progress = self.global_step / self.trainer.estimated_stepping_batches
+        weight_decay = get_cosine_value(start_value=start_wd, end_value=end_wd, progress=progress)
+        return weight_decay
+
+    def optimizer_step(self, epoch, batch_idx, optimizer, optimizer_closure=None) -> None:
+        weight_decay = self.get_weight_decay()
+        if weight_decay is not None:
+            set_weight_decay(
+                optimizer,
+                weight_decay,
+                exclude_bias_and_norm_from_weight_decay=self.optimizer_config.exclude_bias_and_norm_from_weight_decay,
+            )
+
+        super().optimizer_step(epoch, batch_idx, optimizer, optimizer_closure)
 
     def _common_step(self, batch, mode="train"):
         imgs, labels = batch
@@ -159,15 +184,32 @@ class SupervisedClassifierFineTuningLightningModule(SupervisedClassifierLightnin
         output = self.model.head(features)
         return output
 
-    def configure_optimizers(self):
+    def _get_finetuning_param_groups(self) -> list[dict[str, Any]]:
+        exclude_bias_and_norm = self.optimizer_config.exclude_bias_and_norm_from_weight_decay
         if self.freeze_backbone or self.backbone_lr is None:
-            parameters = self.model.head.parameters() if self.freeze_backbone else self.model.parameters()
-            param_groups: list[dict[str, Any]] = [{"params": parameters}]
-        else:
-            param_groups = [
-                {"params": self.model.backbone.parameters(), "lr": self.backbone_lr, "name": "backbone"},
-                {"params": self.model.head.parameters(), "name": "head"},
-            ]
+            model = self.model.head if self.freeze_backbone else self.model
+            param_groups = get_optimizer_param_groups(
+                model,
+                exclude_bias_and_norm_from_weight_decay=exclude_bias_and_norm,
+            )
+            return param_groups
+
+        backbone_groups = get_optimizer_param_groups(
+            self.model.backbone,
+            exclude_bias_and_norm_from_weight_decay=exclude_bias_and_norm,
+            lr=self.backbone_lr,
+            name="backbone",
+        )
+        head_groups = get_optimizer_param_groups(
+            self.model.head,
+            exclude_bias_and_norm_from_weight_decay=exclude_bias_and_norm,
+            name="head",
+        )
+        param_groups = backbone_groups + head_groups
+        return param_groups
+
+    def configure_optimizers(self):
+        param_groups = self._get_finetuning_param_groups()
         optimizer = torch.optim.AdamW(
             param_groups,
             lr=self.optimizer_config.lr,

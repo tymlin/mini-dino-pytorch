@@ -1,16 +1,15 @@
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import lightning as L
 import torch
-from torch import Tensor, nn
+from torch import Tensor
 
 from mini_dino.config import OptimizerConfig, SchedulerConfig
-from mini_dino.loggers import logger
 from mini_dino.losses import DINOLoss
 from mini_dino.models import DINO
+from mini_dino.utils.torch_utils import get_cosine_value, get_optimizer_param_groups, set_weight_decay
 
 
 class DINOLightningModule(L.LightningModule):
@@ -47,8 +46,12 @@ class DINOLightningModule(L.LightningModule):
         return y, z
 
     def configure_optimizers(self):
+        param_groups = get_optimizer_param_groups(
+            self.model,
+            exclude_bias_and_norm_from_weight_decay=self.optimizer_config.exclude_bias_and_norm_from_weight_decay,
+        )
         optimizer = torch.optim.AdamW(
-            self.parameters(),
+            param_groups,
             lr=self.optimizer_config.lr,
             weight_decay=self.optimizer_config.weight_decay,
         )
@@ -125,13 +128,28 @@ class DINOLightningModule(L.LightningModule):
         return output
 
     def get_ema_momentum(self, base_momentum: float, max_momentum: float = 1.0) -> float:
-        step = self.global_step
-        total_steps = self.trainer.estimated_stepping_batches
-
-        momentum = max_momentum - (max_momentum - base_momentum) * (1 + math.cos(math.pi * step / total_steps)) / 2
+        progress = self.global_step / self.trainer.estimated_stepping_batches
+        momentum = get_cosine_value(start_value=base_momentum, end_value=max_momentum, progress=progress)
         return momentum
 
+    def get_weight_decay(self) -> float | None:
+        end_wd = self.optimizer_config.scheduled_weight_decay_end
+        if end_wd is None:
+            return None
+        start_wd = self.optimizer_config.weight_decay
+        progress = self.global_step / self.trainer.estimated_stepping_batches
+        weight_decay = get_cosine_value(start_value=start_wd, end_value=end_wd, progress=progress)
+        return weight_decay
+
     def optimizer_step(self, epoch, batch_idx, optimizer, optimizer_closure=None) -> None:
+        weight_decay = self.get_weight_decay()
+        if weight_decay is not None:
+            set_weight_decay(
+                optimizer,
+                weight_decay,
+                exclude_bias_and_norm_from_weight_decay=self.optimizer_config.exclude_bias_and_norm_from_weight_decay,
+            )
+
         super().optimizer_step(epoch, batch_idx, optimizer, optimizer_closure)
 
         # update teacher networks after optimizer step

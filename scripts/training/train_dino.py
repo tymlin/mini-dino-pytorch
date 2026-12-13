@@ -13,6 +13,7 @@ from mini_dino.callbacks import (
 )
 from mini_dino.config import (
     DataConfig,
+    OptimizerConfig,
     SSLTrainingConfig,
     TrainerConfig,
 )
@@ -45,6 +46,7 @@ if __name__ == "__main__":
             val_split=DatasetSplit.TEST,  # reserve the training holdout for fine-tuning, use test for validation
             test_split=None,
         ),
+        optimizer=OptimizerConfig(weight_decay_end=0.1, exclude_bias_and_norm_from_weight_decay=True),
         trainer=TrainerConfig(max_epochs=EPOCHS),
     )
     run_name_suffix = f"_{config.run_name_suffix}" if config.run_name_suffix else ""

@@ -93,10 +93,24 @@ class OptimizerConfig(BaseConfig):
         ge=0,
         description="Weight decay coefficient used by the optimizer.",
     )
+    weight_decay_end: Annotated[float, Field(ge=0)] | None = Field(
+        default=None,
+        description="Final cosine weight decay. None or the initial value keeps weight decay constant.",
+    )
+    exclude_bias_and_norm_from_weight_decay: bool = Field(
+        default=False,
+        description="Keep weight decay at zero for biases and all one-dimensional parameters, including LayerNorm.",
+    )
     momentum: Annotated[float, Field(ge=0, lt=1)] | None = Field(
         default=None,
         description="SGD momentum. None uses the optimizer default of zero. Unused by Adam optimizers.",
     )
+
+    @property
+    def scheduled_weight_decay_end(self) -> float | None:
+        if self.weight_decay_end == self.weight_decay:
+            return None
+        return self.weight_decay_end
 
 
 class SchedulerConfig(BaseConfig):
@@ -205,6 +219,20 @@ class OnlineEvaluatorConfig(BaseConfig):
         default_factory=lambda: OptimizerConfig(lr=1e-4, weight_decay=0.0),
         description="Optimizer hyperparameters for the online linear head.",
     )
+
+    @model_validator(mode="after")
+    def validate_optimizer(self) -> Self:
+        if self.optimizer.scheduled_weight_decay_end is not None:
+            msg = "Online evaluation does not support weight decay scheduling."
+            logger.error(msg)
+            raise ValueError(msg)
+
+        if self.optimizer.exclude_bias_and_norm_from_weight_decay:
+            msg = "Online evaluation does not support weight decay exclusions."
+            logger.error(msg)
+            raise ValueError(msg)
+
+        return self
 
 
 class TrainingConfig(BaseConfig):
