@@ -224,8 +224,11 @@ class ViT0_8MBackbone(ViTBackbone):
             num_layers=6,
             patch_size=4,
             num_patches=64,
-            dropout=0.1,
-            gelu_after_fc2=True,
+            dropout=0.0,
+            norm_eps=1e-6,
+            gelu_after_fc2=False,
+            drop_path_rate=0.1,
+            trunc_normal_patch_projection=False,
         )
 
 
@@ -241,7 +244,9 @@ class ViT2_8MBackbone(ViTBackbone):
             num_layers=9,
             patch_size=4,
             num_patches=64,
+            dropout=0.0,
             norm_eps=1e-6,
+            gelu_after_fc2=False,
             drop_path_rate=0.1,
             trunc_normal_patch_projection=False,
         )
