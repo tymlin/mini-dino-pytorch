@@ -38,7 +38,7 @@ if __name__ == "__main__":
         run_name_suffix=f"vit-0.8M_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}_hfra-{HOLDOUT_FRACTION}_e-{EPOCHS}",
         data=DataConfig(
             batch_size=BATCH_SIZE,
-            train_split=DatasetSplit.TRAIN,
+            train_split=DatasetSplit.VALIDATION if HOLDOUT_FRACTION > 0 else DatasetSplit.TRAIN,
             val_split=DatasetSplit.TEST,
             holdout_fraction=HOLDOUT_FRACTION,
         ),

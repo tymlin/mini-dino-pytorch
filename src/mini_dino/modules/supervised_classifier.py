@@ -157,9 +157,6 @@ class SupervisedClassifierFineTuningLightningModule(SupervisedClassifierLightnin
         self.freeze_backbone = freeze_backbone
         self.backbone_lr = backbone_lr
 
-        # override the supervised loss to disable label smoothing for fine-tuning and linear probing
-        self.loss_fn = nn.CrossEntropyLoss()
-
         self.model.backbone.requires_grad_(not self.freeze_backbone)
         self.train(self.training)
 

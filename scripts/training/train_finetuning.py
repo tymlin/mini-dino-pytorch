@@ -41,7 +41,7 @@ if __name__ == "__main__":
     config = FineTuningConfig(
         checkpoint_path=CHECKPOINT_PATH,
         freeze_backbone=FREEZE_BACKBONE,
-        backbone_lr=1e-5,
+        backbone_lr=1e-3,
         run_dirpath=RUNS_DIRPATH / "finetuning",
         run_name_suffix=(
             f"{mode}_vit-0.8M_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}"
