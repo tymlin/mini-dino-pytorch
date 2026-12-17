@@ -216,26 +216,17 @@ class SupervisedClassifierFineTuningLightningModule(SupervisedClassifierLightnin
         if not self.scheduler_config.enabled:
             return config
 
-        total_steps = self.trainer.estimated_stepping_batches
-        pct_start = 0.05
-        if pct_start * total_steps == 1:
-            pct_start = 2 / total_steps
-
-        lr_scheduler = torch.optim.lr_scheduler.OneCycleLR(
+        lr_scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(
             optimizer,
-            max_lr=[group["lr"] for group in optimizer.param_groups],
-            total_steps=total_steps,
-            pct_start=pct_start,
-            anneal_strategy="cos",
-            cycle_momentum=False,
-            final_div_factor=2,
+            T_max=self.trainer.max_epochs,
+            eta_min=0.0,
         )
 
         config.update(
             {
                 "lr_scheduler": {
                     "scheduler": lr_scheduler,
-                    "interval": "step",
+                    "interval": "epoch",
                 },
             }
         )

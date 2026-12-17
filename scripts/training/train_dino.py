@@ -26,7 +26,7 @@ from mini_dino.data import (
     EvalTransform,
 )
 from mini_dino.loggers import configure_logger, logger
-from mini_dino.models import DINOViT0_8M
+from mini_dino.models import DINOViT0_8M, DINOViT2_8M
 from mini_dino.modules import DINOLightningModule
 from mini_dino.utils.files import save_json
 from mini_dino.utils.torch_utils import seed_everything
@@ -34,11 +34,13 @@ from mini_dino.utils.torch_utils import seed_everything
 EPOCHS = 500
 BATCH_SIZE = 128
 HOLDOUT_FRACTION = 0.1
+MODEL_CLS = DINOViT0_8M
 
 if __name__ == "__main__":
+    model_cls_name = MODEL_CLS.__name__.lower().replace("_", "-")
     config = SSLTrainingConfig(
         run_dirpath=RUNS_DIRPATH / "ssl",
-        run_name_suffix=f"dino_vit-0.8M_adamw_hfrac-{HOLDOUT_FRACTION}_e-{EPOCHS}",
+        run_name_suffix=f"{model_cls_name}_hfrac-{HOLDOUT_FRACTION}_e-{EPOCHS}",
         data=DataConfig(
             image_size=(32, 32),
             batch_size=BATCH_SIZE,
@@ -213,7 +215,7 @@ if __name__ == "__main__":
         ]
     )
 
-    model = DINOViT0_8M()
+    model = MODEL_CLS()
     module = DINOLightningModule(
         model=model,
         optimizer_config=config.optimizer,

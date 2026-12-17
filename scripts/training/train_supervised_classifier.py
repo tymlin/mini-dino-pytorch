@@ -21,21 +21,24 @@ from mini_dino.data import (
     StandardTransform,
 )
 from mini_dino.loggers import configure_logger, logger
-from mini_dino.models import ViT0_8MCIFAR
+from mini_dino.models import ViT0_8MCIFAR, ViT2_8MCIFAR
 from mini_dino.modules import SupervisedClassifierLightningModule
 from mini_dino.utils.files import save_json
 from mini_dino.utils.torch_utils import seed_everything
 
 EPOCHS = 500
 BATCH_SIZE = 128
-HOLDOUT_FRACTION = 0.0
-USE_AUGMIX_TRANSFORM = False
-USE_CUTMIX_MIXUP = False
+HOLDOUT_FRACTION = 0.1
+MODEL_CLS = ViT0_8MCIFAR
+USE_AUGMIX_TRANSFORM = True
+USE_CUTMIX_MIXUP = True
 
 if __name__ == "__main__":
+    model_cls_name = MODEL_CLS.__name__.lower().replace("_", "-")
     config = TrainingConfig(
         run_dirpath=RUNS_DIRPATH / "supervised",
-        run_name_suffix=f"vit-0.8M_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}_hfra-{HOLDOUT_FRACTION}_e-{EPOCHS}",
+        run_name_suffix=f"{model_cls_name}_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}"
+        f"_hfra-{HOLDOUT_FRACTION}_e-{EPOCHS}",
         data=DataConfig(
             batch_size=BATCH_SIZE,
             train_split=DatasetSplit.VALIDATION if HOLDOUT_FRACTION > 0 else DatasetSplit.TRAIN,
@@ -161,7 +164,7 @@ if __name__ == "__main__":
         ]
     )
 
-    model = ViT0_8MCIFAR(num_classes=train_ds.num_classes)
+    model = MODEL_CLS(num_classes=train_ds.num_classes)
     module = SupervisedClassifierLightningModule(
         model=model,
         optimizer_config=config.optimizer,

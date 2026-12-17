@@ -21,7 +21,7 @@ from mini_dino.data import (
     StandardTransform,
 )
 from mini_dino.loggers import configure_logger, logger
-from mini_dino.models import ViT0_8MCIFAR
+from mini_dino.models import ViT0_8MCIFAR, ViT2_8MCIFAR
 from mini_dino.modules import SupervisedClassifierFineTuningLightningModule
 from mini_dino.utils.files import save_json
 from mini_dino.utils.torch_utils import load_ssl_encoder_weights, seed_everything
@@ -29,14 +29,16 @@ from mini_dino.utils.torch_utils import load_ssl_encoder_weights, seed_everythin
 EPOCHS = 100
 BATCH_SIZE = 128
 HOLDOUT_FRACTION = 0.1
+MODEL_CLS = ViT0_8MCIFAR
 FREEZE_BACKBONE = False
-USE_AUGMIX_TRANSFORM = False
-USE_CUTMIX_MIXUP = False
+USE_AUGMIX_TRANSFORM = True
+USE_CUTMIX_MIXUP = True
 CHECKPOINT_PATH = RUNS_DIRPATH / "checkpoint.ckpt"
 
 
 if __name__ == "__main__":
     mode = "linear_probe" if FREEZE_BACKBONE else "finetuning"
+    model_cls_name = MODEL_CLS.__name__.lower().replace("_", "-")
     source_run = CHECKPOINT_PATH.parent.parent.name
     config = FineTuningConfig(
         checkpoint_path=CHECKPOINT_PATH,
@@ -44,7 +46,7 @@ if __name__ == "__main__":
         backbone_lr=1e-3,
         run_dirpath=RUNS_DIRPATH / "finetuning",
         run_name_suffix=(
-            f"{mode}_vit-0.8M_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}"
+            f"{mode}_{model_cls_name}_augmix-{USE_AUGMIX_TRANSFORM}_cutmixmixup-{USE_CUTMIX_MIXUP}"
             f"_hfrac-{HOLDOUT_FRACTION}_e-{EPOCHS}__from-{source_run}"
         ),
         data=DataConfig(
@@ -53,7 +55,7 @@ if __name__ == "__main__":
             val_split=DatasetSplit.TEST,
             holdout_fraction=HOLDOUT_FRACTION,
         ),
-        optimizer=OptimizerConfig(weight_decay=0.0),
+        optimizer=OptimizerConfig(lr=0.1, weight_decay=0.0),
         trainer=TrainerConfig(max_epochs=EPOCHS),
     )
 
@@ -172,7 +174,7 @@ if __name__ == "__main__":
         ]
     )
 
-    model = ViT0_8MCIFAR(num_classes=train_ds.num_classes)
+    model = MODEL_CLS(num_classes=train_ds.num_classes)
     load_ssl_encoder_weights(model.backbone, config.checkpoint_path)
     module = SupervisedClassifierFineTuningLightningModule(
         model=model,
