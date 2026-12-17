@@ -1,0 +1,484 @@
+INFO     | MainProcess:MainThread | __main__:<module>:54 | Logging into directory 'runs/supervised/vit-2.8m_cifar10_augmix_train50k_e-500'
+INFO     | MainProcess:MainThread | mini_dino.utils.files:save_json:86 | Saving JSON file to path: 'runs/supervised/vit-2.8m_cifar10_augmix_train50k_e-500/config.json'
+INFO     | MainProcess:MainThread | __main__:<module>:58 | Training configuration:
+{
+    "run_dirpath": "runs/supervised/vit-2.8m_cifar10_augmix_train50k_e-500",
+    "run_name_suffix": "vit-2.8m_cifar10_augmix_train50k_e-500",
+    "seed": 42,
+    "data": {
+        "train_split": "train",
+        "val_split": "test",
+        "test_split": "test",
+        "holdout_fraction": 0.0,
+        "image_size": null,
+        "batch_size": 128,
+        "num_workers": 8,
+        "persistent_workers": true,
+        "pin_memory": true,
+        "drop_last": true,
+        "shuffle": true
+    },
+    "optimizer": {
+        "lr": 0.001,
+        "weight_decay": 0.01,
+        "weight_decay_end": 0.1,
+        "exclude_bias_and_norm_from_weight_decay": true,
+        "momentum": null
+    },
+    "scheduler": {
+        "enabled": true
+    },
+    "trainer": {
+        "max_epochs": 500,
+        "accelerator": "auto",
+        "devices": 1,
+        "precision": "32-true",
+        "log_every_n_steps": 1,
+        "accumulate_grad_batches": 1,
+        "limit_train_batches": 1.0,
+        "limit_val_batches": 1.0,
+        "limit_test_batches": 1.0
+    },
+    "logging": {
+        "csv": true,
+        "tensorboard": true
+    }
+}
+INFO     | MainProcess:MainThread | mini_dino.utils.torch_utils:seed_everything:15 | Setting seed to 42
+INFO     | MainProcess:MainThread | mini_dino.data.datasets:__init__:165 | Initialized `CIFAR10-train` dataset with 50000 images (seed=42, holdout_fraction=0.0)
+INFO     | MainProcess:MainThread | mini_dino.data.datasets:__init__:165 | Initialized `CIFAR10-test` dataset with 10000 images (seed=42, holdout_fraction=0.0)
+INFO     | MainProcess:MainThread | mini_dino.data.datasets:__init__:165 | Initialized `CIFAR10-test` dataset with 10000 images (seed=42, holdout_fraction=0.0)
+INFO     | MainProcess:MainThread | __main__:<module>:101 | Training witch collate functions: Compose(
+      <function default_collate>
+      CutMixMixUpTransform(transform=RandomChoice(transforms=[MixUp(alpha=0.8, num_classes=10), CutMix(alpha=1.0, num_classes=10)], p=[0.5, 0.5]))
+)
+INFO     | MainProcess:MainThread | mini_dino.data.datamodule:_log_info:136 | Datasets summary:
+	     train: 50000 (CIFAR10-train)
+	validation: 10000 (CIFAR10-test)
+	      test: 10000 (CIFAR10-test)
+INFO     | MainProcess:MainThread | mini_dino.data.datamodule:_log_info:145 | Transforms summary:
+	train:
+		AugMixTransform(transform=Compose(
+		      ToImage()
+		      RandomCrop(size=(32, 32), padding=[4, 4, 4, 4], pad_if_needed=False, fill=0, padding_mode=constant)
+		      RandomHorizontalFlip(p=0.5)
+		      AugMix(interpolation=bilinear, severity=3, mixture_width=3, chain_depth=-1, alpha=1.0, all_ops=True)
+		      ToDtype(scale=True)
+		      Normalize(mean=[0.4914, 0.4822, 0.4465], std=[0.247, 0.2435, 0.2616], inplace=False)
+		))
+	validation:
+		EvalTransform(transform=Compose(
+		      BasicTransform(transform=Compose(
+		        ToImage()
+		        ToDtype(scale=True)
+		  ))
+		      Normalize(mean=[0.4914, 0.4822, 0.4465], std=[0.247, 0.2435, 0.2616], inplace=False)
+		))
+	test:
+		EvalTransform(transform=Compose(
+		      BasicTransform(transform=Compose(
+		        ToImage()
+		        ToDtype(scale=True)
+		  ))
+		      Normalize(mean=[0.4914, 0.4822, 0.4465], std=[0.247, 0.2435, 0.2616], inplace=False)
+		))
+INFO     | MainProcess:MainThread | mini_dino.data.datamodule:_log_info:152 | Dataloader batches summary:
+	     train: 390 batches
+	validation: 79 batches
+	      test: 79 batches
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:_configure_model_summary_callback:122 | Trainer already configured with model summary callbacks: [<class 'mini_dino.callbacks.summary.RichModelSummaryCallback'>]. Skipping setting a default `ModelSummary` callback.
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:_log_device_info:164 | GPU available: True (cuda), used: True
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:_log_device_info:167 | TPU available: False, using: 0 TPU cores
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:configure_logger:91 | 💡 Tip: For seamless cloud logging and experiment tracking, try installing [litlogger](https://pypi.org/project/litlogger/) to enable LitLogger, which logs metrics and artifacts automatically to the Lightning Experiments platform.
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:_determine_batch_limits:122 | `Trainer(limit_train_batches=1.0)` was configured so 100% of the batches per epoch will be used..
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:_determine_batch_limits:122 | `Trainer(limit_val_batches=1.0)` was configured so 100% of the batches will be used..
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:_determine_batch_limits:122 | `Trainer(limit_test_batches=1.0)` was configured so 100% of the batches will be used..
+INFO     | MainProcess:MainThread | __main__:<module>:178 | Using device: `cuda:0`
+INFO     | MainProcess:MainThread | __main__:<module>:180 | Starting training for module `SupervisedClassifierLightningModule` with model `ViT2_8MCIFAR`
+INFO     | MainProcess:MainThread | lightning.pytorch.accelerators.cuda:set_nvidia_flags:61 | LOCAL_RANK: 0 - CUDA_VISIBLE_DEVICES: [0]
+INFO     | MainProcess:MainThread | lightning.pytorch.utilities.rank_zero:estimated_stepping_batches:1773 | Loading `train_dataloader` to estimate number of stepping batches.
+INFO     | MainProcess:MainThread | mini_dino.callbacks.summary:summarize:75 |
+┏━━━┳━━━━━━━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━┳━━━━━━━━┳━━━━━━━┳━━━━━━━┓
+┃   ┃ Name           ┃ Type             ┃ Params ┃ Mode  ┃ FLOPs ┃
+┡━━━╇━━━━━━━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━╇━━━━━━━━╇━━━━━━━╇━━━━━━━┩
+│ 0 │ model          │ ViT2_8MCIFAR     │  2.7 M │ train │     0 │
+│ 1 │ model.backbone │ ViT2_8MBackbone  │  2.7 M │ train │     0 │
+│ 2 │ model.head     │ SimpleLinearHead │  1.9 K │ train │     0 │
+│ 3 │ loss_fn        │ CrossEntropyLoss │      0 │ train │     0 │
+└───┴────────────────┴──────────────────┴────────┴───────┴───────┘
+Trainable params: 2.7 M
+Non-trainable params: 0
+Total params: 2.7 M
+Total estimated model params size (MB): 10.790
+Modules in train mode: 136
+Modules in eval mode: 0
+Total FLOPs: 0
+INFO     | MainProcess:MainThread | mini_dino.callbacks.summary:on_train_start:65 | `SupervisedClassifierLightningModule` summary:
+	Model structure:
+		ViT2_8MCIFAR(
+		  (backbone): ViT2_8MBackbone(
+		    (embedding): PatchEmbedding(
+		      (projection): Conv2d(3, 192, kernel_size=(4, 4), stride=(4, 4))
+		      (dropout): Dropout(p=0.0, inplace=False)
+		    )
+		    (encoder): ModuleDict(
+		      (block_0): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): Identity()
+		      )
+		      (block_1): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.012500000186264515, mode=row)
+		      )
+		      (block_2): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.02500000037252903, mode=row)
+		      )
+		      (block_3): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.03750000149011612, mode=row)
+		      )
+		      (block_4): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.05000000074505806, mode=row)
+		      )
+		      (block_5): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.0625, mode=row)
+		      )
+		      (block_6): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.07500000298023224, mode=row)
+		      )
+		      (block_7): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.08749999850988388, mode=row)
+		      )
+		      (block_8): EncoderBlock(
+		        (norm1): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mha): MultiheadAttention(
+		          (out_proj): NonDynamicallyQuantizableLinear(in_features=192, out_features=192, bias=True)
+		        )
+		        (dropout1): Dropout(p=0.0, inplace=False)
+		        (norm2): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		        (mlp): MLPBlock(
+		          (fc1): Linear(in_features=192, out_features=384, bias=True)
+		          (gelu1): GELU(approximate='none')
+		          (dropout1): Dropout(p=0.0, inplace=False)
+		          (fc2): Linear(in_features=384, out_features=192, bias=True)
+		          (gelu2): Identity()
+		          (dropout2): Dropout(p=0.0, inplace=False)
+		        )
+		        (drop_path): StochasticDepth(p=0.10000000149011612, mode=row)
+		      )
+		    )
+		    (norm): LayerNorm((192,), eps=1e-06, elementwise_affine=True, bias=True)
+		  )
+		  (head): SimpleLinearHead(
+		    (fc1): Linear(in_features=192, out_features=10, bias=True)
+		  )
+		)
+	Model summary:
+		=================================================================================================================================================
+		Layer (type:depth-idx)                        Input Shape               Output Shape              Param #                   Param %
+		=================================================================================================================================================
+		ViT2_8MCIFAR                                  [128, 3, 32, 32]          [128, 10]                 --                             --
+		├─ViT2_8MBackbone: 1-1                        [128, 3, 32, 32]          [128, 192]                --                             --
+		│    └─PatchEmbedding: 2-1                    [128, 3, 32, 32]          [128, 65, 192]            12,672                      0.47%
+		│    │    └─Conv2d: 3-1                       [128, 3, 32, 32]          [128, 192, 8, 8]          9,408                       0.35%
+		│    │    └─Dropout: 3-2                      [128, 65, 192]            [128, 65, 192]            --                             --
+		│    └─ModuleDict: 2-2                        --                        --                        --                             --
+		│    │    └─EncoderBlock: 3-3                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-1               [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-2      [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-3                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─Identity: 4-4                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-5               [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-6                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-1             [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-2               [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-3            [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-4             [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-5           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-6            [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─Identity: 4-7                [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-4                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-8               [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-9      [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-10                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-11        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-12              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-13               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-7             [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-8               [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-9            [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-10            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-11          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-12           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-14        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-5                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-15              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-16     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-17                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-18        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-19              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-20               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-13            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-14              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-15           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-16            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-17          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-18           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-21        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-6                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-22              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-23     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-24                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-25        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-26              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-27               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-19            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-20              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-21           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-22            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-23          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-24           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-28        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-7                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-29              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-30     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-31                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-32        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-33              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-34               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-25            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-26              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-27           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-28            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-29          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-30           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-35        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-8                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-36              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-37     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-38                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-39        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-40              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-41               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-31            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-32              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-33           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-34            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-35          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-36           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-42        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-9                 [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-43              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-44     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-45                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-46        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-47              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-48               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-37            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-38              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-39           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-40            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-41          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-42           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-49        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-10                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-50              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-51     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-52                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-53        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-54              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-55               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-43            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-44              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-45           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-46            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-47          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-48           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-56        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    │    └─EncoderBlock: 3-11                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-57              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MultiheadAttention: 4-58     [128, 65, 192]            [128, 65, 192]            148,224                     5.49%
+		│    │    │    └─Dropout: 4-59                [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-60        [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─LayerNorm: 4-61              [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		│    │    │    └─MLPBlock: 4-62               [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Linear: 5-49            [128, 65, 192]            [128, 65, 384]            74,112                      2.75%
+		│    │    │    │    └─GELU: 5-50              [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Dropout: 5-51           [128, 65, 384]            [128, 65, 384]            --                             --
+		│    │    │    │    └─Linear: 5-52            [128, 65, 384]            [128, 65, 192]            73,920                      2.74%
+		│    │    │    │    └─Identity: 5-53          [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    │    └─Dropout: 5-54           [128, 65, 192]            [128, 65, 192]            --                             --
+		│    │    │    └─StochasticDepth: 4-63        [128, 65, 192]            [128, 65, 192]            --                        (recursive)
+		│    └─LayerNorm: 2-3                         [128, 65, 192]            [128, 65, 192]            384                         0.01%
+		├─SimpleLinearHead: 1-2                       [128, 192]                [128, 10]                 --                             --
+		│    └─Linear: 2-4                            [128, 192]                [128, 10]                 1,930                       0.07%
+		=================================================================================================================================================
+		Total params: 2,697,610
+		Trainable params: 2,697,610
+		Non-trainable params: 0
+		Total mult-adds (Units.MEGABYTES): 248.78
+		=================================================================================================================================================
+		Input size (MB): 1.57
+		Forward/backward pass size (MB): 600.45
+		Params size (MB): 5.40
+		Estimated Total Size (MB): 607.43
+		=================================================================================================================================================
+	Optimizer:
+		AdamW (
+		Parameter Group 0
+		    amsgrad: False
+		    betas: (0.9, 0.999)
+		    capturable: False
+		    decoupled_weight_decay: True
+		    differentiable: False
+		    eps: 1e-08
+		    foreach: None
+		    fused: None
+		    initial_lr: 4e-05
+		    lr: 3.9999999999999996e-05
+		    max_lr: 0.001
+		    maximize: False
+		    min_lr: 2e-05
+		    weight_decay: 0.01
+
+		Parameter Group 1
+		    amsgrad: False
+		    betas: (0.9, 0.999)
+		    capturable: False
+		    decoupled_weight_decay: True
+		    differentiable: False
+		    eps: 1e-08
+		    foreach: None
+		    fused: None
+		    initial_lr: 4e-05
+		    lr: 3.9999999999999996e-05
+		    max_lr: 0.001
+		    maximize: False
+		    min_lr: 2e-05
+		    weight_decay: 0.0
+		)
+	LR scheduler:
+		OneCycleLR:
+		    total_steps: 195000
+		    _schedule_phases: [{'end_step': 9749.0, 'start_lr': 'initial_lr', 'end_lr': 'max_lr', 'start_momentum': 'max_momentum', 'end_momentum': 'base_momentum'}, {'end_step': 194999, 'start_lr': 'max_lr', 'end_lr': 'min_lr', 'start_momentum': 'base_momentum', 'end_momentum': 'max_momentum'}]
+		    _anneal_func_type: cos
+		    cycle_momentum: False
+		    base_lrs: [4e-05, 4e-05]
+		    last_epoch: 0
+		    _step_count: 1
+		    _is_initial: False
+		    _get_lr_called_within_step: False
+		    _last_lr: [3.9999999999999996e-05, 3.9999999999999996e-05]
+		    interval: step
+		    frequency: 1
+	Loss function:
+		CrossEntropyLoss(weight=None, ignore_index=-100, reduction='mean', label_smoothing=0.1)

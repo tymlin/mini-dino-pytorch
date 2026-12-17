@@ -1,0 +1,46 @@
+{
+  "run_dirpath": "runs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train5k_e-100",
+  "run_name_suffix": "dino_vit-2.8m_finetuning_adamw_augmix_train5k_e-100",
+  "seed": 42,
+  "data": {
+    "train_split": "validation",
+    "val_split": "test",
+    "test_split": "test",
+    "holdout_fraction": 0.1,
+    "image_size": null,
+    "batch_size": 128,
+    "num_workers": 8,
+    "persistent_workers": true,
+    "pin_memory": true,
+    "drop_last": true,
+    "shuffle": true
+  },
+  "optimizer": {
+    "lr": 0.1,
+    "weight_decay": 0.0,
+    "weight_decay_end": null,
+    "exclude_bias_and_norm_from_weight_decay": false,
+    "momentum": null
+  },
+  "scheduler": {
+    "enabled": true
+  },
+  "trainer": {
+    "max_epochs": 100,
+    "accelerator": "auto",
+    "devices": 1,
+    "precision": "32-true",
+    "log_every_n_steps": 1,
+    "accumulate_grad_batches": 1,
+    "limit_train_batches": 1.0,
+    "limit_val_batches": 1.0,
+    "limit_test_batches": 1.0
+  },
+  "logging": {
+    "csv": true,
+    "tensorboard": true
+  },
+  "checkpoint_path": "runs/ssl/dino_vit-2.8m_cifar10_e-500/checkpoints/best-epoch=352-step=123903.ckpt",
+  "freeze_backbone": false,
+  "backbone_lr": 0.001
+}
