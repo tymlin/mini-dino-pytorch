@@ -43,8 +43,8 @@ The training scripts use Pydantic configurations and log metrics to CSV and Tens
 ## Results
 
 With **5,000 labels**, full fine-tuning reached **85.07%** on ViT-0.8M and **88.81%** on ViT-2.8M.
-With **50,000 labels**, the highest accuracies were **93.25%** from scratch on ViT-0.8M and **95.74%**
-after fine-tuning on ViT-2.8M.
+With **50,000 labels**, the highest accuracies were **93.25%** from scratch on ViT-0.8M and **95.78%**
+on ViT-2.8M after DINO pretraining on all 50,000 images and full fine-tuning.
 
 All runs use seed `42` and batch size `128`. Validation, checkpoint selection and final evaluation share the
 official 10,000-image CIFAR-10 test split. This leaves no independent test set.
@@ -54,19 +54,23 @@ metric plots and animations of the learned representations.
 
 ### SSL pretraining
 
-Each backbone trained for **500 epochs on 45,000 images**. The DINO objective uses no class labels.
-A stratified holdout reserves 500 images per class for the 5k-label experiments.
+Each backbone was pretrained for **500 epochs** in two separate runs, one on **45,000 images** and one on **50,000 images**.
+The 45k runs reserve 500 images per class for the 5k-label experiments. The 50k runs use the full training set.
+The DINO objective uses no class labels.
 
-| Backbone | Best kNN accuracy | Last kNN accuracy | Best online linear accuracy | Last online linear accuracy |
-|----------|------------------:|------------------:|----------------------------:|----------------------------:|
-| ViT-0.8M |        **80.48%** |            80.31% |                      82.43% |                      82.31% |
-| ViT-2.8M |        **86.48%** |            85.93% |                      87.53% |                      86.90% |
+| Backbone | SSL images | Best kNN accuracy | Last kNN accuracy | Best online linear accuracy | Last online linear accuracy |
+|----------|-----------:|------------------:|------------------:|----------------------------:|----------------------------:|
+| ViT-0.8M |     45,000 |        **80.48%** |            80.31% |                      82.43% |                      82.31% |
+| ViT-0.8M |     50,000 |        **82.02%** |            81.92% |                      83.49% |                      83.35% |
+| ViT-2.8M |     45,000 |        **86.48%** |            85.93% |                      87.53% |                      86.90% |
+| ViT-2.8M |     50,000 |        **87.36%** |            86.92% |                      88.28% |                      87.84% |
 
 Best values are independent maxima. Last values come from the end of the 500th epoch.
-The checkpoint with the highest kNN accuracy supplies the **teacher encoder** for all downstream runs
-of that model size. The selected zero-based epochs are `400` for ViT-0.8M and `352` for ViT-2.8M.
+For each backbone and pretraining set, the checkpoint with the highest kNN accuracy supplies the
+teacher encoder for linear probing and fine-tuning. Teacher epochs are zero-based. If several epochs
+share the highest kNN accuracy, the earliest checkpoint is selected.
 
-- **kNN** uses L2-normalized teacher CLS features from all 45,000 pretraining images as a labeled feature bank.
+- **kNN** uses L2-normalized teacher CLS features from all 45,000 or 50,000 pretraining images as a labeled feature bank.
   The classifier votes with the 200 nearest neighbors at temperature `0.1`.
 - **Online linear evaluation** trains a separate classifier on detached teacher CLS features from both global
   views using the pretraining images' labels. Its Adam optimizer uses LR `0.0001` and zero weight decay.
@@ -93,21 +97,37 @@ Each teacher view provides targets for the other nine student views, giving 18 c
 | Student output layer | Frozen for the first epoch |
 | Regularization | No dropout. DropPath increases linearly from 0 to 0.1 across blocks in both encoders |
 
-#### ViT-0.8M
+#### ViT-0.8M - 45k SSL images
 
-[Config](docs/ssl/dino_vit-0.8m_cifar10_e-500/config.json) · [Initialization log](docs/ssl/dino_vit-0.8m_cifar10_e-500/logs.log) · [Metrics CSV](docs/ssl/dino_vit-0.8m_cifar10_e-500/metrics.csv) · [SSL loss](docs/ssl/dino_vit-0.8m_cifar10_e-500/loss.png) · [kNN accuracy](docs/ssl/dino_vit-0.8m_cifar10_e-500/knn_acc.png) · [Online accuracy](docs/ssl/dino_vit-0.8m_cifar10_e-500/online_acc.png) · [Encoder representations](docs/ssl/dino_vit-0.8m_cifar10_e-500/representations.gif)
+[Config](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/config.json) · [Initialization log](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/logs.log) · [Metrics CSV](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/metrics.csv) · [SSL loss](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/loss.png) · [kNN accuracy](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/knn_acc.png) · [Online accuracy](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/online_acc.png) · [Encoder representations](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/representations.gif)
 
-| kNN accuracy                                                                                       | Online accuracy                                                                                         | Encoder representations                                                                                                        |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| ![ViT-0.8M teacher kNN accuracy over 500 epochs](docs/ssl/dino_vit-0.8m_cifar10_e-500/knn_acc.png) | ![ViT-0.8M online linear accuracy over 500 epochs](docs/ssl/dino_vit-0.8m_cifar10_e-500/online_acc.png) | ![UMAP of ViT-0.8M teacher features on CIFAR-10 from epoch 1 to 500](docs/ssl/dino_vit-0.8m_cifar10_e-500/representations.gif) |
+| kNN accuracy                                                                                                                             | Online accuracy                                                                                                                               | Encoder representations                                                                                                                                  |
+|------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ![Teacher kNN accuracy for ViT-0.8M pretrained on 45k images over 500 epochs](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/knn_acc.png) | ![Online linear accuracy for ViT-0.8M pretrained on 45k images over 500 epochs](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/online_acc.png) | ![UMAP of teacher features for ViT-0.8M pretrained on 45k images from epoch 1 to 500](docs/ssl/dino_vit-0.8m_cifar10_train45k_e-500/representations.gif) |
 
-#### ViT-2.8M
+#### ViT-0.8M - 50k SSL images
 
-[Config](docs/ssl/dino_vit-2.8m_cifar10_e-500/config.json) · [Initialization log](docs/ssl/dino_vit-2.8m_cifar10_e-500/logs.log) · [Metrics CSV](docs/ssl/dino_vit-2.8m_cifar10_e-500/metrics.csv) · [SSL loss](docs/ssl/dino_vit-2.8m_cifar10_e-500/loss.png) · [kNN accuracy](docs/ssl/dino_vit-2.8m_cifar10_e-500/knn_acc.png) · [Online accuracy](docs/ssl/dino_vit-2.8m_cifar10_e-500/online_acc.png) · [Encoder representations](docs/ssl/dino_vit-2.8m_cifar10_e-500/representations.gif)
+[Config](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/config.json) · [Initialization log](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/logs.log) · [Metrics CSV](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/metrics.csv) · [SSL loss](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/loss.png) · [kNN accuracy](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/knn_acc.png) · [Online accuracy](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/online_acc.png) · [Encoder representations](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/representations.gif)
 
-| kNN accuracy                                                                                       | Online accuracy                                                                                         | Encoder representations                                                                                                        |
-|----------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------|
-| ![ViT-2.8M teacher kNN accuracy over 500 epochs](docs/ssl/dino_vit-2.8m_cifar10_e-500/knn_acc.png) | ![ViT-2.8M online linear accuracy over 500 epochs](docs/ssl/dino_vit-2.8m_cifar10_e-500/online_acc.png) | ![UMAP of ViT-2.8M teacher features on CIFAR-10 from epoch 1 to 500](docs/ssl/dino_vit-2.8m_cifar10_e-500/representations.gif) |
+| kNN accuracy                                                                                                                             | Online accuracy                                                                                                                               | Encoder representations                                                                                                                                  |
+|------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ![Teacher kNN accuracy for ViT-0.8M pretrained on 50k images over 500 epochs](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/knn_acc.png) | ![Online linear accuracy for ViT-0.8M pretrained on 50k images over 500 epochs](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/online_acc.png) | ![UMAP of teacher features for ViT-0.8M pretrained on 50k images from epoch 1 to 500](docs/ssl/dino_vit-0.8m_cifar10_train50k_e-500/representations.gif) |
+
+#### ViT-2.8M - 45k SSL images
+
+[Config](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/config.json) · [Initialization log](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/logs.log) · [Metrics CSV](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/metrics.csv) · [SSL loss](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/loss.png) · [kNN accuracy](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/knn_acc.png) · [Online accuracy](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/online_acc.png) · [Encoder representations](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/representations.gif)
+
+| kNN accuracy                                                                                                                             | Online accuracy                                                                                                                               | Encoder representations                                                                                                                                  |
+|------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ![Teacher kNN accuracy for ViT-2.8M pretrained on 45k images over 500 epochs](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/knn_acc.png) | ![Online linear accuracy for ViT-2.8M pretrained on 45k images over 500 epochs](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/online_acc.png) | ![UMAP of teacher features for ViT-2.8M pretrained on 45k images from epoch 1 to 500](docs/ssl/dino_vit-2.8m_cifar10_train45k_e-500/representations.gif) |
+
+#### ViT-2.8M - 50k SSL images
+
+[Config](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/config.json) · [Initialization log](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/logs.log) · [Metrics CSV](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/metrics.csv) · [SSL loss](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/loss.png) · [kNN accuracy](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/knn_acc.png) · [Online accuracy](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/online_acc.png) · [Encoder representations](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/representations.gif)
+
+| kNN accuracy                                                                                                                             | Online accuracy                                                                                                                               | Encoder representations                                                                                                                                  |
+|------------------------------------------------------------------------------------------------------------------------------------------|-----------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ![Teacher kNN accuracy for ViT-2.8M pretrained on 50k images over 500 epochs](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/knn_acc.png) | ![Online linear accuracy for ViT-2.8M pretrained on 50k images over 500 epochs](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/online_acc.png) | ![UMAP of teacher features for ViT-2.8M pretrained on 50k images from epoch 1 to 500](docs/ssl/dino_vit-2.8m_cifar10_train50k_e-500/representations.gif) |
 
 The animations follow the same 10,000 evaluation images over completed epochs **1–500**, sampled more densely
 at the start. Class labels determine the colors. UMAP fits a new projection at each epoch using only the features,
@@ -115,41 +135,51 @@ so a cluster can rotate or move between frames even when its members stay togeth
 
 ### Supervised training and fine-tuning
 
-The **5k** runs use the reserved 5,000 images. The **50k** runs use the entire training set, including the 45,000
-images seen during SSL. Each run uses a single linear classification layer on the final CLS features.
+The **5k** runs use the 5,000 images reserved before pretraining on 45k images. The **45k** supervised runs
+use the same images as the 45k DINO runs. The **50k** runs use the entire training set. For teachers
+pretrained on all 50,000 images, linear probing and fine-tuning used only the full 50k labeled set.
+
+Each run uses a single linear classification layer on the final CLS features.
 
 - **Supervised from scratch** trains the encoder and classifier from random initialization.
 - **Linear probing** freezes the pretrained teacher encoder in evaluation mode and trains a new classifier.
 - **Full fine-tuning** updates the pretrained teacher encoder and the new classifier together.
 
 Each percentage links to the run's metrics CSV and reports `test_acc` for the checkpoint with the highest
-`val_acc`. Bold marks the best result per label count and backbone. **AugMix** includes CutMix or MixUp
-at the batch level.
+`val_acc`. Bold marks the highest accuracy in each column separately for supervised training from scratch
+and for linear probing and fine-tuning after DINO pretraining. **AugMix** includes CutMix or MixUp at the batch level.
 
-#### ViT-0.8M classification
+#### ViT-0.8M classification comparison
 
-| Training                | Augmentation |                                                                                     5k labels |                                                                                     50k labels |
-|-------------------------|--------------|----------------------------------------------------------------------------------------------:|-----------------------------------------------------------------------------------------------:|
-| Supervised from scratch | Standard     |                 [59.62%](docs/supervised/vit-0.8m_cifar10_standard_train5k_e-500/metrics.csv) |                 [85.14%](docs/supervised/vit-0.8m_cifar10_standard_train50k_e-500/metrics.csv) |
-| Supervised from scratch | AugMix       |                   [70.93%](docs/supervised/vit-0.8m_cifar10_augmix_train5k_e-500/metrics.csv) |               **[93.25%](docs/supervised/vit-0.8m_cifar10_augmix_train50k_e-500/metrics.csv)** |
-| Linear probe            | Standard     | [80.86%](docs/finetuning/dino_vit-0.8m_linear-probe_adamw_standard_train5k_e-100/metrics.csv) | [81.87%](docs/finetuning/dino_vit-0.8m_linear-probe_adamw_standard_train50k_e-100/metrics.csv) |
-| Full fine-tuning        | Standard     |   [83.35%](docs/finetuning/dino_vit-0.8m_finetuning_adamw_standard_train5k_e-100/metrics.csv) |   [92.37%](docs/finetuning/dino_vit-0.8m_finetuning_adamw_standard_train50k_e-100/metrics.csv) |
-| Full fine-tuning        | AugMix       | **[85.07%](docs/finetuning/dino_vit-0.8m_finetuning_adamw_augmix_train5k_e-100/metrics.csv)** |     [92.98%](docs/finetuning/dino_vit-0.8m_finetuning_adamw_augmix_train50k_e-100/metrics.csv) |
+|     Training     |   Augmentation   |                                                                                            5k labels |                                                                                            45k labels |                                                                                            50k labels |
+|:----------------:|:----------------:|-----------------------------------------------------------------------------------------------------:|------------------------------------------------------------------------------------------------------:|------------------------------------------------------------------------------------------------------:|
+|    Supervised    |     Standard     |                        [59.62%](docs/supervised/vit-0.8m_cifar10_standard_train5k_e-500/metrics.csv) |                        [84.49%](docs/supervised/vit-0.8m_cifar10_standard_train45k_e-500/metrics.csv) |                        [85.14%](docs/supervised/vit-0.8m_cifar10_standard_train50k_e-500/metrics.csv) |
+|    Supervised    |      AugMix      |                      **[70.93%](docs/supervised/vit-0.8m_cifar10_augmix_train5k_e-500/metrics.csv)** |                      **[92.58%](docs/supervised/vit-0.8m_cifar10_augmix_train45k_e-500/metrics.csv)** |                      **[93.25%](docs/supervised/vit-0.8m_cifar10_augmix_train50k_e-500/metrics.csv)** |
+|   **Training**   | **Augmentation** |                                                                              **5k labels (SSL 45k)** |                                                                              **50k labels (SSL 45k)** |                                                                              **50k labels (SSL 50k)** |
+|   Linear probe   |     Standard     | [80.86%](docs/finetuning/dino_vit-0.8m_ssl45k_linear-probe_adamw_standard_train5k_e-100/metrics.csv) | [81.87%](docs/finetuning/dino_vit-0.8m_ssl45k_linear-probe_adamw_standard_train50k_e-100/metrics.csv) | [82.53%](docs/finetuning/dino_vit-0.8m_ssl50k_linear-probe_adamw_standard_train50k_e-100/metrics.csv) |
+| Full fine-tuning |     Standard     |   [83.35%](docs/finetuning/dino_vit-0.8m_ssl45k_finetuning_adamw_standard_train5k_e-100/metrics.csv) |   [92.37%](docs/finetuning/dino_vit-0.8m_ssl45k_finetuning_adamw_standard_train50k_e-100/metrics.csv) |   [92.28%](docs/finetuning/dino_vit-0.8m_ssl50k_finetuning_adamw_standard_train50k_e-100/metrics.csv) |
+| Full fine-tuning |      AugMix      | **[85.07%](docs/finetuning/dino_vit-0.8m_ssl45k_finetuning_adamw_augmix_train5k_e-100/metrics.csv)** | **[92.98%](docs/finetuning/dino_vit-0.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/metrics.csv)** | **[93.03%](docs/finetuning/dino_vit-0.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/metrics.csv)** |
 
-#### ViT-2.8M classification
+#### ViT-2.8M classification comparison
 
-| Training                | Augmentation |                                                                                     5k labels |                                                                                     50k labels |
-|-------------------------|--------------|----------------------------------------------------------------------------------------------:|-----------------------------------------------------------------------------------------------:|
-| Supervised from scratch | Standard     |                 [59.27%](docs/supervised/vit-2.8m_cifar10_standard_train5k_e-500/metrics.csv) |                 [87.15%](docs/supervised/vit-2.8m_cifar10_standard_train50k_e-500/metrics.csv) |
-| Supervised from scratch | AugMix       |                   [70.49%](docs/supervised/vit-2.8m_cifar10_augmix_train5k_e-500/metrics.csv) |                   [95.28%](docs/supervised/vit-2.8m_cifar10_augmix_train50k_e-500/metrics.csv) |
-| Linear probe            | Standard     | [84.44%](docs/finetuning/dino_vit-2.8m_linear-probe_adamw_standard_train5k_e-100/metrics.csv) | [86.83%](docs/finetuning/dino_vit-2.8m_linear-probe_adamw_standard_train50k_e-100/metrics.csv) |
-| Full fine-tuning        | Standard     |   [86.98%](docs/finetuning/dino_vit-2.8m_finetuning_adamw_standard_train5k_e-100/metrics.csv) |   [93.41%](docs/finetuning/dino_vit-2.8m_finetuning_adamw_standard_train50k_e-100/metrics.csv) |
-| Full fine-tuning        | AugMix       | **[88.81%](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train5k_e-100/metrics.csv)** | **[95.74%](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/metrics.csv)** |
+|     Training     |   Augmentation   |                                                                                            5k labels |                                                                                            45k labels |                                                                                            50k labels |
+|:----------------:|:----------------:|-----------------------------------------------------------------------------------------------------:|------------------------------------------------------------------------------------------------------:|------------------------------------------------------------------------------------------------------:|
+|    Supervised    |     Standard     |                        [59.27%](docs/supervised/vit-2.8m_cifar10_standard_train5k_e-500/metrics.csv) |                        [85.96%](docs/supervised/vit-2.8m_cifar10_standard_train45k_e-500/metrics.csv) |                        [87.15%](docs/supervised/vit-2.8m_cifar10_standard_train50k_e-500/metrics.csv) |
+|    Supervised    |      AugMix      |                      **[70.49%](docs/supervised/vit-2.8m_cifar10_augmix_train5k_e-500/metrics.csv)** |                      **[94.84%](docs/supervised/vit-2.8m_cifar10_augmix_train45k_e-500/metrics.csv)** |                      **[95.28%](docs/supervised/vit-2.8m_cifar10_augmix_train50k_e-500/metrics.csv)** |
+|   **Training**   | **Augmentation** |                                                                           **5k labels (SSL 45k)** |                                                                           **50k labels (SSL 45k)** |                                                                           **50k labels (SSL 50k)** |
+|   Linear probe   |     Standard     | [84.44%](docs/finetuning/dino_vit-2.8m_ssl45k_linear-probe_adamw_standard_train5k_e-100/metrics.csv) | [86.83%](docs/finetuning/dino_vit-2.8m_ssl45k_linear-probe_adamw_standard_train50k_e-100/metrics.csv) | [87.35%](docs/finetuning/dino_vit-2.8m_ssl50k_linear-probe_adamw_standard_train50k_e-100/metrics.csv) |
+| Full fine-tuning |     Standard     |   [86.98%](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_standard_train5k_e-100/metrics.csv) |   [93.41%](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_standard_train50k_e-100/metrics.csv) |   [93.92%](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_standard_train50k_e-100/metrics.csv) |
+| Full fine-tuning |      AugMix      | **[88.81%](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train5k_e-100/metrics.csv)** | **[95.74%](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/metrics.csv)** | **[95.78%](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/metrics.csv)** |
 
 With AdamW and AugMix, full fine-tuning improved on training from scratch by **14.14 percentage points**
-for ViT-0.8M and **18.32 points** for ViT-2.8M on 5k labels. On 50k labels the differences were **−0.27**
-and **+0.46 points**, respectively. Each comparison uses one seed. The fine-tuned models trained for
-500 epochs of DINO followed by 100 epochs with labels. The supervised models trained for 500 epochs with labels.
+for ViT-0.8M and **18.32 points** for ViT-2.8M on 5k labels.
+
+With 50k labels and the same augmentations, ViT-0.8M fine-tuning underperformed training from scratch by
+**0.27 points** after SSL on 45k images and **0.22 points** after SSL on 50k images. ViT-2.8M fine-tuning
+outperformed training from scratch by **0.46** and **0.50 points**, respectively.
+
+Each comparison uses one seed. The fine-tuned models trained for 500 epochs of DINO followed by
+100 epochs with labels. The supervised models trained for 500 epochs with labels.
 
 #### Classification settings
 
@@ -176,15 +206,26 @@ All classification runs use cross-entropy with label smoothing `0.1`.
 
 #### ViT-2.8M fine-tuning on 50k labels
 
-AdamW with AugMix reached **95.74%**. The plots show training and validation over all 100 epochs.
+With AdamW and AugMix, ViT-2.8M reached **95.74%** after pretraining on 45k images and **95.78%** after
+pretraining on 50k images. The plots show training and validation over all 100 fine-tuning epochs.
 
-[Config](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/config.json) · [Initialization log](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/logs.log) · [Metrics CSV](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/metrics.csv) · [Accuracy](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/acc.png) · [Loss](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/loss.png)
+**SSL on 45k images (95.74%)**
 
-| Accuracy                                                                                                                                                            | Loss                                                                                                                                                                      |
-|---------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| ![ViT-2.8M training and validation accuracy during full fine-tuning on 50,000 images](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/acc.png) | ![ViT-2.8M training and validation cross-entropy during full fine-tuning on 50,000 images](docs/finetuning/dino_vit-2.8m_finetuning_adamw_augmix_train50k_e-100/loss.png) |
+[Config](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/config.json) · [Initialization log](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/logs.log) · [Metrics CSV](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/metrics.csv) · [Accuracy](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/acc.png) · [Loss](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/loss.png)
 
-The [artifact index](docs/README.md#classification) links to the configs, logs, CSVs and plots for all 20 classification runs.
+| Accuracy                                                                                                                                                                               | Loss                                                                                                                                                                                         |
+|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ![Training and validation accuracy for ViT-2.8M fine-tuned on 50k labels after SSL on 45k images](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/acc.png) | ![Training and validation cross-entropy for ViT-2.8M fine-tuned on 50k labels after SSL on 45k images](docs/finetuning/dino_vit-2.8m_ssl45k_finetuning_adamw_augmix_train50k_e-100/loss.png) |
+
+**SSL on 50k images (95.78%)**
+
+[Config](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/config.json) · [Initialization log](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/logs.log) · [Metrics CSV](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/metrics.csv) · [Accuracy](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/acc.png) · [Loss](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/loss.png)
+
+| Accuracy                                                                                                                                                                               | Loss                                                                                                                                                                                         |
+|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| ![Training and validation accuracy for ViT-2.8M fine-tuned on 50k labels after SSL on 50k images](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/acc.png) | ![Training and validation cross-entropy for ViT-2.8M fine-tuned on 50k labels after SSL on 50k images](docs/finetuning/dino_vit-2.8m_ssl50k_finetuning_adamw_augmix_train50k_e-100/loss.png) |
+
+The [artifact index](docs/README.md#classification) links to the configs, logs, CSVs and plots for all 30 classification runs.
 
 ## Usage
 
